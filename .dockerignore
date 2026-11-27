@@ -1,0 +1,5 @@
+.git
+.github
+.octopus
+deployments
+*.tgz

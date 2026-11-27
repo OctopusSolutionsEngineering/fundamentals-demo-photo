@@ -1,0 +1,117 @@
+name: Build and release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build and release (for example 1.0.0)'
+        required: true
+        type: string
+
+env:
+  SERVICE_NAME: photo
+  OCTOPUS_SPACE: Manufacturing
+  OCTOPUS_PROJECT: Photo
+
+jobs:
+  build-and-release:
+    name: Build, publish and create the Octopus release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.version }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          VERSION="${TAG#v}"
+          if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::'$TAG' is not a valid semantic version"
+            exit 1
+          fi
+          OWNER="${{ vars.REGISTRY_OWNER || github.repository_owner }}"
+          OWNER="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/$OWNER/${SERVICE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "charts=oci://ghcr.io/$OWNER/charts" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ vars.REGISTRY_USERNAME || github.actor }}
+          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the container image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            IMAGE=${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Package and push the Helm chart
+        run: |
+          echo "${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io \
+            --username "${{ vars.REGISTRY_USERNAME || github.actor }}" --password-stdin
+          helm package deployments/helm/${SERVICE_NAME} \
+            --version "${{ steps.version.outputs.version }}" \
+            --app-version "${{ steps.version.outputs.version }}"
+          helm push "${SERVICE_NAME}-${{ steps.version.outputs.version }}.tgz" "${{ steps.version.outputs.charts }}"
+
+      - name: Push build information to Octopus
+        uses: OctopusDeploy/push-build-information-action@v3
+        with:
+          api_key: ${{ secrets.OCTOPUS_API_KEY }}
+          server: ${{ secrets.OCTOPUS_URL }}
+          space: ${{ env.OCTOPUS_SPACE }}
+          packages: ${{ env.SERVICE_NAME }}
+          version: ${{ steps.version.outputs.version }}
+          overwrite_mode: OverwriteExisting
+
+      - name: Create the release in Octopus
+        uses: OctopusDeploy/create-release-action@v3
+        with:
+          api_key: ${{ secrets.OCTOPUS_API_KEY }}
+          server: ${{ secrets.OCTOPUS_URL }}
+          space: ${{ env.OCTOPUS_SPACE }}
+          project: ${{ env.OCTOPUS_PROJECT }}
+          release_number: ${{ steps.version.outputs.version }}
+          package_version: ${{ steps.version.outputs.version }}
+          git_ref: main
+
+      - name: Summary
+        run: |
+          {
+            echo "## ${OCTOPUS_PROJECT} ${{ steps.version.outputs.version }}"
+            echo "- Image: ${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}"
+            echo "- Chart: ${{ steps.version.outputs.charts }}/${SERVICE_NAME}:${{ steps.version.outputs.version }}"
+            echo "- Octopus release ${{ steps.version.outputs.version }} created in ${OCTOPUS_SPACE}"
+          } >> "$GITHUB_STEP_SUMMARY"
