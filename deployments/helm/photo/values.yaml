@@ -1,7 +1,7 @@
 replicaCount: 1
 
 image:
-  registry: ghcr.io/octopusdeploylearning
+  registry: ghcr.io/octopussolutionsengineering
   repository: photo
   pullPolicy: IfNotPresent
   tag: ""  # Overrides the image tag (default is chart appVersion)

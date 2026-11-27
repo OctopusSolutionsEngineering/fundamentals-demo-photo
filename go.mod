@@ -1,3 +1,3 @@
-module github.com/OctopusDeployLearning/fundamentals-demo-photo
+module github.com/OctopusSolutionsEngineering/fundamentals-demo-photo
 
 go 1.21
