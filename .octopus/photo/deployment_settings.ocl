@@ -1,0 +1,11 @@
+cancel_queued_tasks = true
+cancel_running_tasks = true
+
+connectivity_policy {
+    exclude_unhealthy_targets = true
+    skip_machine_behavior = "SkipUnavailableMachines"
+}
+
+versioning_strategy {
+    template = "#{Octopus.Version.LastMajor}.#{Octopus.Version.LastMinor}.#{Octopus.Version.NextPatch}"
+}

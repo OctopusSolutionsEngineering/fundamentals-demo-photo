@@ -1,0 +1,39 @@
+variable "Kubernetes.Namespace" {
+    value "photo-#{Photo.SiteSlug}-#{Octopus.Environment.Name | ToLower | Replace \" \" \"-\"}" {
+        description = ""
+    }
+}
+
+variable "OctopusBypassDeploymentMutex" {
+    value "True" {
+        description = ""
+    }
+}
+
+variable "Photo.BgColor" {
+    value "#2C3E50" {
+        description = ""
+    }
+
+    value "#B9770E" {
+        description = ""
+        environment = ["uat"]
+    }
+
+    value "#5D6D7E" {
+        description = ""
+        environment = ["sqa"]
+    }
+}
+
+variable "Photo.MemoryLimit" {
+    value "128Mi" {
+        description = ""
+    }
+
+    value "256MB" {
+        description = ""
+        environment = ["production"]
+        tenant_tag = ["Capacity/High"]
+    }
+}
