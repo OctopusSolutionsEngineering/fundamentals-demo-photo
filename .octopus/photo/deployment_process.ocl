@@ -27,4 +27,8 @@ process_template "run-a-process-template" {
     parameter "BackgroundColor" {
         value = "#{Photo.BgColor}"
     }
+
+    parameter "ReplicaCount" {
+        value = "2"
+    }
 }
