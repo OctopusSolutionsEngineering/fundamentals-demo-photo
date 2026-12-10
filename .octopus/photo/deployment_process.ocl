@@ -1,0 +1,30 @@
+process_template "run-a-process-template" {
+    name = "Run a Process Template"
+    process_template_slug = "deploy-helm-chart-with-the-kubernetes-agent"
+    version_mask = "1.X"
+
+    package_parameter "HelmChart" {
+        feed = "github-container-registry-charts"
+        package_id = "photo"
+    }
+
+    parameter "TargetTag" {
+        value = "manufacturing-k8s"
+    }
+
+    parameter "Namespace" {
+        value = "#{Kubernetes.Namespace}"
+    }
+
+    parameter "ImageRegistry" {
+        value = "#{Manufacturing.ImageRegistry}"
+    }
+
+    parameter "MemoryLimit" {
+        value = "#{Photo.MemoryLimit}"
+    }
+
+    parameter "BackgroundColor" {
+        value = "#{Photo.BgColor}"
+    }
+}
