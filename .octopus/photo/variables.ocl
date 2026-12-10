@@ -31,7 +31,7 @@ variable "Photo.MemoryLimit" {
         description = ""
     }
 
-    value "256MB" {
+    value "256Mi" {
         description = ""
         environment = ["production"]
         tenant_tag = ["Capacity/High"]
